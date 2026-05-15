@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<title>Private Cloud</title>
+
+<style>
+body{
+    background:#111;
+    color:white;
+    font-family:Arial,sans-serif;
+    text-align:center;
+    padding:20px;
+}
+
+h1{
+    color:#00ff88;
+}
+
+input,button{
+    margin:10px;
+    padding:10px;
+    border:none;
+    border-radius:10px;
+}
+
+button{
+    background:#00ff88;
+    color:black;
+    cursor:pointer;
+    font-weight:bold;
+}
+
+button:hover{
+    opacity:0.8;
+}
+
+.file{
+    background:#222;
+    margin:10px auto;
+    padding:15px;
+    width:320px;
+    border-radius:10px;
+}
+
+a{
+    text-decoration:none;
+}
+</style>
+</head>
+
+<body>
+
+<h1>PRIVATE CLOUD</h1>
+
+<input type="file" id="fileInput">
+<br>
+
+<button onclick="uploadFile()">Загрузить</button>
+
+<h2>Файлы</h2>
+
+<div id="files"></div>
+
+<script>
+
+const TOKEN = "ТВОЙ_GITHUB_TOKEN";
+const REPO = "ТВОЙ_НИК/ТВОЙ_РЕПО";
+const PATH = "storage";
+
+async function uploadFile(){
+
+    const fileInput = document.getElementById("fileInput");
+    const file = fileInput.files[0];
+
+    if(!file){
+        alert("Выберите файл");
+        return;
+    }
+
+    const reader = new FileReader();
+
+    reader.onload = async () => {
+
+        try{
+
+            const base64Content = reader.result.split(",")[1];
+
+            const response = await fetch(
+                `https://api.github.com/repos/${REPO}/contents/${PATH}/${file.name}`,
+                {
+                    method:"PUT",
+
+                    headers:{
+                        "Authorization":`token ${TOKEN}`,
+                        "Accept":"application/vnd.github+json"
+                    },
+
+                    body:JSON.stringify({
+                        message:`Upload ${file.name}`,
+                        content:base64Content
+                    })
+                }
+            );
+
+            if(response.ok){
+                alert("Файл успешно загружен");
+                loadFiles();
+            }else{
+
+                const errorData = await response.json();
+
+                console.log(errorData);
+
+                alert("Ошибка загрузки");
+            }
+
+        }catch(error){
+
+            console.error(error);
+
+            alert("Ошибка соединения");
+        }
+    };
+
+    reader.readAsDataURL(file);
+}
+
+async function loadFiles(){
+
+    try{
+
+        const response = await fetch(
+            `https://api.github.com/repos/${REPO}/contents/${PATH}`,
+            {
+                headers:{
+                    "Authorization":`token ${TOKEN}`,
+                    "Accept":"application/vnd.github+json"
+                }
+            }
+        );
+
+        if(!response.ok){
+            throw new Error("Не удалось получить файлы");
+        }
+
+        const data = await response.json();
+
+        const filesDiv = document.getElementById("files");
+
+        filesDiv.innerHTML = "";
+
+        data.forEach(file => {
+
+            filesDiv.innerHTML += `
+                <div class="file">
+                    <p>${file.name}</p>
+
+                    <a href="${file.download_url}" download>
+                        <button>Скачать</button>
+                    </a>
+                </div>
+            `;
+        });
+
+    }catch(error){
+
+        console.error(error);
+
+        document.getElementById("files").innerHTML =
+            "<p>Ошибка загрузки списка файлов</p>";
+    }
+}
+
+loadFiles();
+
+</script>
+
+</body>
+</html>
